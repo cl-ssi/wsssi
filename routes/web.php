@@ -47,3 +47,8 @@ $router->get('/purchase-order-v2/{code}', [
     'middleware' => 'api',
     'uses' => 'MercadoPublicoController@getPurchaseOrderV2'
 ]);
+
+$router->get('/api-personas/{run}/{dv}', [
+    'middleware' => 'api',
+    'uses' => 'ApiPersonasController@show'
+]);
