@@ -14,22 +14,25 @@ class ApiPersonasController extends Controller
      *
      * @param  string  $run
      * @param  string  $dv
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function show(string $run, string $dv): JsonResponse
     {
         try {
             $service = new ApiPersonasService();
             $result = $service->find($run, $dv);
+            $debug = var_dump($result);
 
             if (isset($result['error'])) {
+
                 $status = ApiPersonasService::isTransientError($result)
                     ? Response::HTTP_SERVICE_UNAVAILABLE
                     : Response::HTTP_BAD_REQUEST;
 
                 return response()->json([
                     'message' => $result['error'],
-                    'transient' => ! empty($result['transient']),
+                    'transient' => !empty($result['transient']),
+                    'debug' => $result['debug'],
                 ], $status);
             }
 

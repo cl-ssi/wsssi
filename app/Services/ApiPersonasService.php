@@ -47,7 +47,7 @@ class ApiPersonasService
         if ($run <= 0 || $dv !== self::dv($run)) {
             return ['error' => 'Run inválido'];
         }
-        if (! self::isConfigured()) {
+        if (!self::isConfigured()) {
             return ['error' => 'API Personas no está configurada (API_PERSONAS_*)'];
         }
 
@@ -61,13 +61,13 @@ class ApiPersonasService
         } catch (\Throwable $e) {
             Log::warning('API Personas lookup failed', ['run' => $run, 'error' => $e->getMessage()]);
 
-            return ['error' => 'No se pudo conectar a API Personas', 'transient' => true];
+            return ['error' => 'No se pudo conectar a API Personas', 'transient' => true, 'debug' => var_dump($e)];
         }
 
         $data = $response->json();
         $this->lastResponse = is_array($data) ? $data : null;
         $answer = is_array($data) ? ($data['respuesta'] ?? null) : null;
-        if (! $response->successful() || ! is_array($answer)) {
+        if (!$response->successful() || !is_array($answer)) {
             Log::warning('API Personas lookup rejected', [
                 'run' => $run,
                 'status' => $response->status(),
@@ -81,17 +81,18 @@ class ApiPersonasService
                 'error' => 'Respuesta inválida de API Personas (HTTP ' . $response->status() . ')'
                     . ($detail !== '' ? ': ' . mb_substr((string) $detail, 0, 300) : ''),
                 'transient' => $response->serverError() || $response->status() === 429,
+                'debug' => var_dump($response)
             ];
         }
 
         // Rejections come as HTTP 200 with estado.codigo "NOK" and the reason in observaciones.
-        if (($answer['estado']['codigo'] ?? null) !== 'OK' || ! is_array($answer['resultado'] ?? null)) {
+        if (($answer['estado']['codigo'] ?? null) !== 'OK' || !is_array($answer['resultado'] ?? null)) {
             $reasons = collect(is_array($answer['observaciones'] ?? null) ? $answer['observaciones'] : [])
                 ->pluck('descripcion')->filter()->implode('; ');
 
             $error = $reasons ?: (string) ($answer['error'] ?? $answer['estado']['descripcion'] ?? 'Persona no encontrada');
 
-            return ['error' => $error, 'transient' => self::looksTransient($error)];
+            return ['error' => $error, 'transient' => self::looksTransient($error), 'debug' => var_dump($response)];
         }
 
         return $answer['resultado'];
@@ -103,7 +104,7 @@ class ApiPersonasService
      */
     public static function isTransientError(array $result): bool
     {
-        return isset($result['error']) && ! empty($result['transient']);
+        return isset($result['error']) && !empty($result['transient']);
     }
 
     private static function looksTransient(string $message): bool
@@ -159,9 +160,11 @@ class ApiPersonasService
      */
     public function requestToken(): array
     {
-        if (! filled(config('services.api_personas.token_url'))
-            || ! filled(config('services.api_personas.key'))
-            || ! filled(config('services.api_personas.secret'))) {
+        if (
+            !filled(config('services.api_personas.token_url'))
+            || !filled(config('services.api_personas.key'))
+            || !filled(config('services.api_personas.secret'))
+        ) {
             throw new RuntimeException('API Personas no está configurada (API_PERSONAS_*)');
         }
 
@@ -171,7 +174,7 @@ class ApiPersonasService
             ->post(config('services.api_personas.token_url'), ['grant_type' => 'client_credentials']);
 
         $data = $response->json();
-        if (! $response->successful() || empty($data['access_token'])) {
+        if (!$response->successful() || empty($data['access_token'])) {
             throw new RuntimeException('API Personas token rechazado (HTTP ' . $response->status() . '): '
                 . mb_substr((string) $response->body(), 0, 300));
         }
@@ -188,7 +191,7 @@ class ApiPersonasService
             return Http::withToken($this->token())
                 ->acceptJson()
                 ->timeout((int) config('services.api_personas.timeout', 15))
-                ->retry(2, 500, fn ($e) => $e instanceof ConnectionException)
+                ->retry(2, 500, fn($e) => $e instanceof ConnectionException)
                 ->get(rtrim((string) config('services.api_personas.url'), '/') . $path, $query);
         } catch (RequestException $e) {
             return $e->response;
