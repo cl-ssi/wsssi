@@ -30,7 +30,6 @@ class ApiPersonasController extends Controller
         try {
             $service = new ApiPersonasService($run, $dv);
             $result = $service->$find();
-            $debug = var_dump($result);
 
             if (isset($result['error'])) {
 
