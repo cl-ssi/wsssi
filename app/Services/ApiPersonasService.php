@@ -29,7 +29,7 @@ class ApiPersonasService
     protected string $run;
     protected string $dv;
 
-    public function __construct(string|int $dv, ?string $run)
+    public function __construct(?string $run, string|int $dv)
     {
         $this->run = (int) preg_replace('/\D/', '', (string) $run);
         $dv = strtoupper(trim((string) $dv));
@@ -54,22 +54,23 @@ class ApiPersonasService
 
     public function findV4(): array
     {
-        $this->url = $this->baseUrl . 'v4/personas/datos/basicos/run';
+        $this->url = $this->baseUrl . '/v4/personas/datos/basicos/run';
         return $this->find();
     }
     public function findV2(): array
     {
-        $this->url = $this->baseUrl . 'v2/personas/datos/basicos/run';
+        $this->url = $this->baseUrl . '/v2/personas/datos/basicos/run';
         return $this->find();
     }
     public function findV2HealthInsurance(): array
     {
-        $this->url = $this->baseUrl . 'v2/personas/datos/previsionales/run';
+        $this->url = $this->baseUrl . '/v2/personas/datos/previsionales/run';
         return $this->find();
     }
 
     public function find(): array
     {
+        // dd($this->run, $this->dv, $this->url);
         try {
             $response = $this->get($this->url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             if ($response->status() === 401) {
