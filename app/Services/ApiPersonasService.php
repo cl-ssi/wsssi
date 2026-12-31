@@ -20,8 +20,8 @@ class ApiPersonasService
 {
     public const CACHE_KEY = 'api_personas.token';
 
-    protected ?string $url = null;
-    private string $token = null;
+    protected string $url = "";
+    private string $token = "";
 
     public int $code = 200;
     public string $error = "";
