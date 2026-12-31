@@ -14,7 +14,7 @@
 */
 
 $router->get('/', function () {
-	//app('log')->channel('slack')->error('Hitting first log to slack');
+    //app('log')->channel('slack')->error('Hitting first log to slack');
     return 'Welcome WSSSI!';
 });
 
@@ -38,6 +38,13 @@ $router->group(['prefix' => 'api/'], function () use ($router) {
     $router->delete('todo/{id}/', 'TodoController@destroy');
 });
 
+$router->group(['prefix' => 'api-personas/', 'middleware' => 'api'], function () use ($router) {
+    $router->get('v4/{run}/{dv}', 'ApiPersonasController@v4');
+    $router->get('v2/{run}/{dv}', 'ApiPersonasController@v2');
+    $router->get('v2/prevision/{run}/{dv}', 'ApiPersonasController@v2Prevision');
+
+});
+
 $router->get('/purchase-order/{code}', [
     'middleware' => 'api',
     'uses' => 'MercadoPublicoController@getPurchaseOrder'
@@ -46,9 +53,4 @@ $router->get('/purchase-order/{code}', [
 $router->get('/purchase-order-v2/{code}', [
     'middleware' => 'api',
     'uses' => 'MercadoPublicoController@getPurchaseOrderV2'
-]);
-
-$router->get('/api-personas/{run}/{dv}', [
-    'middleware' => 'api',
-    'uses' => 'ApiPersonasController@show'
 ]);

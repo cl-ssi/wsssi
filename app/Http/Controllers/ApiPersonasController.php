@@ -16,11 +16,18 @@ class ApiPersonasController extends Controller
      * @param  string  $dv
      * @return JsonResponse
      */
-    public function show(string $run, string $dv): JsonResponse
+    public function find(string $run, string $dv, string $route): JsonResponse
     {
+        $find = match ($route) {
+            'v4' => 'findV4',
+            'v2' => 'findV2',
+            'v2prevision' => 'findV2HealthInsurance',
+            default => 'findV4',
+        };
+
         try {
-            $service = new ApiPersonasService();
-            $result = $service->find($run, $dv);
+            $service = new ApiPersonasService($run, $dv);
+            $result = $service->$find;
             $debug = var_dump($result);
 
             if (isset($result['error'])) {
@@ -32,7 +39,7 @@ class ApiPersonasController extends Controller
                 return response()->json([
                     'message' => $result['error'],
                     'transient' => !empty($result['transient']),
-                    'debug' => $result['debug'],
+                    'debug' => $debug,
                 ], $status);
             }
 
@@ -50,4 +57,18 @@ class ApiPersonasController extends Controller
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
+
+    public function v4(string $run, string $dv): JsonResponse
+    {
+        return $this->find($run, $dv, 'v4');
+    }
+    public function v2(string $run, string $dv): JsonResponse
+    {
+        return $this->find($run, $dv, 'v2');
+    }
+    public function v2Prevision(string $run, string $dv): JsonResponse
+    {
+        return $this->find($run, $dv, 'prevision');
+    }
+
 }

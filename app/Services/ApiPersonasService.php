@@ -20,8 +20,28 @@ class ApiPersonasService
 {
     public const CACHE_KEY = 'api_personas.token';
 
-    /** The full decoded body of the last find() call, for callers that need everything. */
-    public ?array $lastResponse = null;
+    protected string $url = null;
+    private string $token = null;
+
+    public int $code = 200;
+    public string $error = "";
+    protected string $run;
+    protected string $dv;
+
+    public function __construct(string|int $dv, ?string $run)
+    {
+        $this->run = (int) preg_replace('/\D/', '', (string) $run);
+        $dv = strtoupper(trim((string) $dv));
+        $dv_generated = self::dv($run);
+        $this->dv = ($dv == $dv_generated ? $dv : $dv_generated);
+        if (self::isConfigured()) {
+            $this->url = config('services.api_personas.url');
+            $this->token = $this->token();
+        } else {
+            $this->error = 'API Personas no está configurada (API_PERSONAS_*)';
+            $this->code = 503;
+        }
+    }
 
     public static function isConfigured(): bool
     {
@@ -31,63 +51,55 @@ class ApiPersonasService
             && filled(config('services.api_personas.secret'));
     }
 
-    /**
-     * The person's basic data (respuesta.resultado: nombresPersona,
-     * fechaNacimiento, fechaDefuncion, ...), or ['error' => ...].
-     */
-    public function find(string|int $run, ?string $dv = null): array
+
+    public function findV4(): array
     {
-        $run = (int) preg_replace('/\D/', '', (string) $run);
-        $dv = strtoupper(trim((string) $dv));
-        if ($dv === '') {
-            $dv = self::dv($run);
-        }
+        $url = 'v4/personas/datos/basicos/run';
+        return $this->find($url);
+    }
+    public function findV2(): array
+    {
+        $url = 'v2/personas/datos/basicos/run';
+        return $this->find($url);
+    }
+    public function findV2HealthInsurance(): array
+    {
+        $url = 'v2/personas/datos/previsionales/run';
+        return $this->find($url);
+    }
 
-        $this->lastResponse = null;
-        if ($run <= 0 || $dv !== self::dv($run)) {
-            return ['error' => 'Run inválido'];
-        }
-        if (!self::isConfigured()) {
-            return ['error' => 'API Personas no está configurada (API_PERSONAS_*)'];
-        }
-
+    public function find(?string $url): array
+    {
         try {
-            $response = $this->get('/basicos/run', ['runPersona' => $run, 'dvPersona' => $dv]);
+            $response = $this->get($url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             if ($response->status() === 401) {
                 // The cached token may have been revoked: get a new one once.
                 Cache::forget(self::CACHE_KEY);
-                $response = $this->get('/basicos/run', ['runPersona' => $run, 'dvPersona' => $dv]);
+                $response = $this->get($url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             }
         } catch (\Throwable $e) {
-            Log::warning('API Personas lookup failed', ['run' => $run, 'error' => $e->getMessage()]);
+            Log::warning('API Personas lookup failed', ['run' => $this->run, 'error' => $e->getMessage()]);
 
             return ['error' => 'No se pudo conectar a API Personas', 'transient' => true, 'debug' => var_dump($e)];
         }
-
-        $data = $response->json();
-        $this->lastResponse = is_array($data) ? $data : null;
-        $answer = is_array($data) ? ($data['respuesta'] ?? null) : null;
-        if (!$response->successful() || !is_array($answer)) {
+        $reply = $response->json();
+        if (\in_array('respuesta', $reply) or !$response->successful()) {
             Log::warning('API Personas lookup rejected', [
-                'run' => $run,
+                'run' => $this->run,
                 'status' => $response->status(),
                 'body' => mb_substr((string) $response->body(), 0, 1000),
             ]);
-            $detail = is_array($data)
-                ? ($data['fault']['faultstring'] ?? $data['mensaje'] ?? $data['message'] ?? '')
-                : '';
-
             return [
-                'error' => 'Respuesta inválida de API Personas (HTTP ' . $response->status() . ')'
-                    . ($detail !== '' ? ': ' . mb_substr((string) $detail, 0, 300) : ''),
+                'error' => 'Respuesta inválida de API Personas (HTTP ' . $response->status() . ')',
                 'transient' => $response->serverError() || $response->status() === 429,
-                'debug' => var_dump($response)
+                'debug' => var_dump($reply)
             ];
         }
+        $data = \in_array('respuesta', $reply) ? $reply['respuesta'] : null;
 
         // Rejections come as HTTP 200 with estado.codigo "NOK" and the reason in observaciones.
-        if (($answer['estado']['codigo'] ?? null) !== 'OK' || !is_array($answer['resultado'] ?? null)) {
-            $reasons = collect(is_array($answer['observaciones'] ?? null) ? $answer['observaciones'] : [])
+        if (($data['estado']['codigo'] ?? null) != 'OK' || !is_array($data['resultado'] ?? null)) {
+            $reasons = collect(is_array($answer['observaciones'] ?? null) ? $data['observaciones'] : [])
                 ->pluck('descripcion')->filter()->implode('; ');
 
             $error = $reasons ?: (string) ($answer['error'] ?? $answer['estado']['descripcion'] ?? 'Persona no encontrada');
@@ -95,7 +107,7 @@ class ApiPersonasService
             return ['error' => $error, 'transient' => self::looksTransient($error), 'debug' => var_dump($response)];
         }
 
-        return $answer['resultado'];
+        return $data['resultado'];
     }
 
     /**
@@ -105,6 +117,8 @@ class ApiPersonasService
     public static function isTransientError(array $result): bool
     {
         return isset($result['error']) && !empty($result['transient']);
+        // $detail = is_array($data)? ($data['fault']['faultstring'] ?? $data['mensaje'] ?? $data['message'] ?? ''): '';
+        // ($detail !== '' ? ': ' . mb_substr((string) $detail, 0, 300) : '');    
     }
 
     private static function looksTransient(string $message): bool
