@@ -24,11 +24,12 @@ class ApiPersonasController extends Controller
             'v2prevision' => 'findV2HealthInsurance',
             default => 'findV4',
         };
-        $find .= '()';
+        // $find .= '()';
+        // dd($find);
 
         try {
             $service = new ApiPersonasService($run, $dv);
-            $result = $service->$find;
+            $result = $service->$find();
             $debug = var_dump($result);
 
             if (isset($result['error'])) {
@@ -55,7 +56,6 @@ class ApiPersonasController extends Controller
 
             return response()->json([
                 'message' => $th->getMessage(),
-                'debug' => $debug,
                 'route' => $route,
                 'find' => $find
             ], Response::HTTP_INTERNAL_SERVER_ERROR);

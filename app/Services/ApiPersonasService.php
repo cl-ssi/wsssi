@@ -47,7 +47,6 @@ class ApiPersonasService
     public static function isConfigured(): bool
     {
         return filled(config('services.api_personas.url'))
-            && filled(config('services.api_personas.token_url'))
             && filled(config('services.api_personas.key'))
             && filled(config('services.api_personas.secret'));
     }
@@ -188,7 +187,6 @@ class ApiPersonasService
             ->timeout((int) config('services.api_personas.timeout', 15))
             ->withBasicAuth(config('services.api_personas.key'), config('services.api_personas.secret'))
             ->post($url, ['grant_type' => 'client_credentials']);
-
         $data = $response->json();
         if (!$response->successful() || empty($data['access_token'])) {
             throw new RuntimeException('API Personas token rechazado (HTTP ' . $response->status() . '): '
