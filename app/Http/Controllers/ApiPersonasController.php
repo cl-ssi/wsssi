@@ -23,7 +23,8 @@ class ApiPersonasController extends Controller
             'v2' => 'findV2',
             'v2prevision' => 'findV2HealthInsurance',
             default => 'findV4',
-        } . '()';
+        };
+        $find .= '()';
 
         try {
             $service = new ApiPersonasService($run, $dv);
