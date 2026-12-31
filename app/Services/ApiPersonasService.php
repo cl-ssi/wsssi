@@ -21,7 +21,6 @@ class ApiPersonasService
     public const CACHE_KEY = 'api_personas.token';
 
     protected string $baseUrl = "";
-    protected string $url = "";
     private string $token = "";
 
     public int $code = 200;
@@ -54,29 +53,26 @@ class ApiPersonasService
 
     public function findV4(): array
     {
-        $this->url = $this->baseUrl . '/v4/personas/datos/basicos/run';
-        return $this->find();
+        return $this->find('/v4/personas/datos/basicos/run');
     }
     public function findV2(): array
     {
-        $this->url = $this->baseUrl . '/v2/personas/datos/basicos/run';
-        return $this->find();
+        return $this->find('/v2/personas/datos/basicos/run');
     }
     public function findV2HealthInsurance(): array
     {
-        $this->url = $this->baseUrl . '/v2/personas/datos/previsionales/run';
-        return $this->find();
+        return $this->find('/v2/personas/datos/previsionales/run');
     }
 
-    public function find(): array
+    public function find(?string $path): array
     {
         // dd($this->run, $this->dv, $this->url);
         try {
-            $response = $this->get($this->url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
+            $response = $this->get($path, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             if ($response->status() === 401) {
                 // The cached token may have been revoked: get a new one once.
                 Cache::forget(self::CACHE_KEY);
-                $response = $this->get($this->url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
+                $response = $this->get($path, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             }
         } catch (\Throwable $e) {
             Log::warning('API Personas lookup failed', ['run' => $this->run, 'error' => $e->getMessage()]);
@@ -203,11 +199,12 @@ class ApiPersonasService
     private function get(string $path, array $query): Response
     {
         try {
-            return Http::withToken($this->token())
+            return Http::baseUrl($this->baseUrl)
+                ->withToken($this->token())
                 ->acceptJson()
                 ->timeout((int) config('services.api_personas.timeout', 15))
                 ->retry(2, 500, fn($e) => $e instanceof ConnectionException)
-                ->get(rtrim((string) config('services.api_personas.url'), '/') . $path, $query);
+                ->get($path, $query);
         } catch (RequestException $e) {
             return $e->response;
         }
