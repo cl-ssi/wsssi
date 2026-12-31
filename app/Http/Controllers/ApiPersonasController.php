@@ -45,7 +45,7 @@ class ApiPersonasController extends Controller
                 ], $status);
             }
 
-            return response()->json($result, Response::HTTP_OK);
+            return response()->json($result->json(), $result->status());
         } catch (\Throwable $th) {
             Log::error('Error en ApiPersonasController@show', [
                 'run' => $run,
