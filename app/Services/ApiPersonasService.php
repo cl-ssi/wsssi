@@ -20,6 +20,7 @@ class ApiPersonasService
 {
     public const CACHE_KEY = 'api_personas.token';
 
+    protected string $baseUrl = "";
     protected string $url = "";
     private string $token = "";
 
@@ -35,7 +36,7 @@ class ApiPersonasService
         $dv_generated = self::dv($run);
         $this->dv = ($dv == $dv_generated ? $dv : $dv_generated);
         if (self::isConfigured()) {
-            $this->url = (string) config('services.api_personas.url');
+            $this->baseUrl = (string) config('services.api_personas.url');
             $this->token = $this->token();
         } else {
             $this->error = 'API Personas no está configurada (API_PERSONAS_*)';
@@ -54,17 +55,17 @@ class ApiPersonasService
 
     public function findV4(): array
     {
-        $this->url .= 'v4/personas/datos/basicos/run';
+        $this->url = $this->baseUrl . 'v4/personas/datos/basicos/run';
         return $this->find();
     }
     public function findV2(): array
     {
-        $this->url .= 'v2/personas/datos/basicos/run';
+        $this->url = $this->baseUrl . 'v2/personas/datos/basicos/run';
         return $this->find();
     }
     public function findV2HealthInsurance(): array
     {
-        $this->url .= 'v2/personas/datos/previsionales/run';
+        $this->url = $this->baseUrl . 'v2/personas/datos/previsionales/run';
         return $this->find();
     }
 
@@ -174,18 +175,19 @@ class ApiPersonasService
      */
     public function requestToken(): array
     {
+
         if (
-            !filled(config('services.api_personas.token_url'))
+            !filled(config('services.api_personas.url'))
             || !filled(config('services.api_personas.key'))
             || !filled(config('services.api_personas.secret'))
         ) {
             throw new RuntimeException('API Personas no está configurada (API_PERSONAS_*)');
         }
-
+        $url = $this->baseUrl . '/oauth/token';
         $response = Http::asForm()
             ->timeout((int) config('services.api_personas.timeout', 15))
             ->withBasicAuth(config('services.api_personas.key'), config('services.api_personas.secret'))
-            ->post(config('services.api_personas.token_url'), ['grant_type' => 'client_credentials']);
+            ->post($url, ['grant_type' => 'client_credentials']);
 
         $data = $response->json();
         if (!$response->successful() || empty($data['access_token'])) {
