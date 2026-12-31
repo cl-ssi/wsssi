@@ -20,7 +20,7 @@ class ApiPersonasService
 {
     public const CACHE_KEY = 'api_personas.token';
 
-    protected string $url = null;
+    protected ?string $url = null;
     private string $token = null;
 
     public int $code = 200;
@@ -35,7 +35,7 @@ class ApiPersonasService
         $dv_generated = self::dv($run);
         $this->dv = ($dv == $dv_generated ? $dv : $dv_generated);
         if (self::isConfigured()) {
-            $this->url = config('services.api_personas.url');
+            $this->url = (string) config('services.api_personas.url');
             $this->token = $this->token();
         } else {
             $this->error = 'API Personas no está configurada (API_PERSONAS_*)';
@@ -54,28 +54,28 @@ class ApiPersonasService
 
     public function findV4(): array
     {
-        $url = 'v4/personas/datos/basicos/run';
-        return $this->find($url);
+        $this->url .= 'v4/personas/datos/basicos/run';
+        return $this->find();
     }
     public function findV2(): array
     {
-        $url = 'v2/personas/datos/basicos/run';
-        return $this->find($url);
+        $this->url .= 'v2/personas/datos/basicos/run';
+        return $this->find();
     }
     public function findV2HealthInsurance(): array
     {
-        $url = 'v2/personas/datos/previsionales/run';
-        return $this->find($url);
+        $this->url .= 'v2/personas/datos/previsionales/run';
+        return $this->find();
     }
 
-    public function find(?string $url): array
+    public function find(): array
     {
         try {
-            $response = $this->get($url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
+            $response = $this->get($this->url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             if ($response->status() === 401) {
                 // The cached token may have been revoked: get a new one once.
                 Cache::forget(self::CACHE_KEY);
-                $response = $this->get($url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
+                $response = $this->get($this->url, ['runPersona' => $this->run, 'dvPersona' => $this->dv]);
             }
         } catch (\Throwable $e) {
             Log::warning('API Personas lookup failed', ['run' => $this->run, 'error' => $e->getMessage()]);
